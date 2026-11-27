@@ -1,0 +1,64 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+
+Dialog {
+    id: aboutDialog
+    title: "Giới thiệu"
+    modal: true
+    width: 440
+    padding: 20
+
+    background: Rectangle {
+        color: "#ffffff"
+        radius: 12
+        border.color: "#dce5df"
+    }
+
+    header: Label {
+        leftPadding: 20
+        rightPadding: 20
+        topPadding: 18
+        text: "Giới thiệu"
+        color: "#183b32"
+        font.pixelSize: 18
+        font.bold: true
+    }
+
+    contentItem: ColumnLayout {
+        width: 380
+        Label {
+            text: "Khẩu phần dinh dưỡng"
+            font.pixelSize: 20
+            font.bold: true
+            color: "#183b32"
+        }
+        Label {
+            Layout.fillWidth: true
+            text: "Sản phẩm được phát triển bởi Đỗ Việt Huy bằng C++ và Qt Quick.\n\nSử dụng Boost, physfs, cpptrace, fmt, HiGHS, JSON, magic_enum và Qt.\n\nPhần mềm giúp tìm chi phí thấp nhất mà vẫn đáp ứng nhu cầu dinh dưỡng."
+            color: "#354b43"
+            wrapMode: Text.Wrap
+        }
+    }
+
+    footer: RowLayout {
+        Button {
+            id: aboutCloseButton
+            text: "Đóng"
+            Layout.alignment: Qt.AlignRight
+            Layout.preferredWidth: 88
+            Layout.preferredHeight: 38
+            Layout.rightMargin: 12
+            Layout.bottomMargin: 8
+            padding: 10
+            background: Rectangle { color: "#24765a"; radius: 8 }
+            contentItem: Label {
+                text: aboutCloseButton.text
+                color: "#ffffff"
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+            }
+            onClicked: aboutDialog.close()
+        }
+    }
+}

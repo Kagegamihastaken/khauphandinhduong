@@ -1,13 +1,13 @@
-#include <qapplication.h>
+#include <QGuiApplication>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
 #include "common/logging.hpp"
 #include <config.h>
 #include <cpptrace/from_current.hpp>
 #include "common/handler.hpp"
-#include <Highs.h>
 #include "common/io.hpp"
 #include "common/database.hpp"
-#include "magic_enum/magic_enum.hpp"
-#include "ui/home.hpp"
+#include "ui/nutrition_controller.hpp"
 
 #if DEVELOPMENT_BUILD
 int main(int argc, char** argv) {
@@ -20,10 +20,15 @@ int WinMain(int argc, char** argv) {
         MFCPP::Log::SuccessPrint(fmt::format("Version: {}", PROJECT_VERSION));
         MFCPP::IO::Init();
         MFCPP::Database::Init();
-        QApplication app(argc, argv);
+        QGuiApplication app(argc, argv);
         app.setQuitOnLastWindowClosed(true);
-        HomeWidget window;
-        window.show();
+        NutritionController controller;
+        QQmlApplicationEngine engine;
+        engine.rootContext()->setContextProperty("nutritionController", &controller);
+        QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed,
+                         &app, [] { QCoreApplication::exit(EXIT_FAILURE); },
+                         Qt::QueuedConnection);
+        engine.loadFromModule("NutritionApp", "Main");
         exit_code = app.exec();
         MFCPP::Log::InfoPrint("Application closing...");
     } CPPTRACE_CATCH (std::exception& e) {

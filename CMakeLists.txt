@@ -8,17 +8,16 @@ add_compile_definitions(__USE_MINGW_ANSI_STDIO=1)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-SET(CMAKE_AUTOMOC ON)
-SET(CMAKE_AUTOUIC ON)
-SET(CMAKE_AUTORCC ON)
-set(CMAKE_AUTOUIC_SEARCH_PATHS ${CMAKE_CURRENT_SOURCE_DIR}/ui)
+set(CMAKE_AUTOMOC OFF)
 
 #program setting
 set(DEVELOPMENT_BUILD OFF)
 set(LOGGING_ENABLE OFF)
 
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "Build Static Libraries" FORCE)
-find_package(Qt6 REQUIRED COMPONENTS Widgets)
+find_package(Qt6 REQUIRED COMPONENTS Quick Qml QuickControls2)
+qt_policy(SET QTP0001 NEW)
+qt_policy(SET QTP0004 NEW)
 include(FetchContent)
 
 set(FETCHCONTENT_QUIET OFF CACHE BOOL "Show download progress" FORCE)
@@ -88,16 +87,19 @@ file(GLOB_RECURSE MY_SOURCES CONFIGURE_DEPENDS
         "${CMAKE_CURRENT_SOURCE_DIR}/sources/*.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/sources.cpp"
 )
-file(GLOB_RECURSE MY_UIS CONFIGURE_DEPENDS
-        "${CMAKE_CURRENT_SOURCE_DIR}/ui/*.ui"
-)
-qt6_wrap_ui(GENERATED_UI_HEADERS ${MY_UIS})
-message(${GENERATED_UI_HEADERS})
 #header project
 file(GLOB_RECURSE MY_HEADERS CONFIGURE_DEPENDS
         "${CMAKE_CURRENT_SOURCE_DIR}/headers/*.hpp"
 )
-add_executable(${CMAKE_PROJECT_NAME} ${MY_UIS} ${MY_SOURCES} ${MY_HEADERS} ${GENERATED_UI_HEADERS})
+qt_add_executable(${CMAKE_PROJECT_NAME} ${MY_SOURCES} ${MY_HEADERS})
+set_target_properties(${CMAKE_PROJECT_NAME} PROPERTIES AUTOMOC ON)
+qt_add_qml_module(${CMAKE_PROJECT_NAME}
+        URI NutritionApp
+        VERSION 1.0
+        QML_FILES
+        qml/Main.qml
+        qml/About.qml
+)
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(${CMAKE_PROJECT_NAME} PRIVATE -ffunction-sections -fdata-sections)
@@ -112,7 +114,7 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
 endif()
 
 target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE
-        Qt6::Widgets highs::highs cpptrace::cpptrace fmt::fmt
+        Qt6::Quick Qt6::Qml Qt6::QuickControls2 highs::highs cpptrace::cpptrace fmt::fmt
         Boost::type_index Boost::unordered physfs-static
         nlohmann_json::nlohmann_json magic_enum::magic_enum
 )
