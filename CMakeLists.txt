@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 cmake_policy(SET CMP0048 NEW)
 cmake_policy(SET CMP0069 NEW)
-project(khauphandinhduong VERSION 0.4.1)
+project(khauphandinhduong VERSION 0.6.1)
 
 add_compile_definitions(__USE_MINGW_ANSI_STDIO=1)
 
@@ -99,6 +99,8 @@ qt_add_qml_module(${CMAKE_PROJECT_NAME}
         QML_FILES
         qml/Main.qml
         qml/About.qml
+        RESOURCES
+        image/icon_about.png
 )
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")

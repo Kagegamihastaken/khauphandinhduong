@@ -32,7 +32,8 @@ public:
 
 signals:
     void nutritionChanged();
-    void resultReady(const QString& result);
+    void resultReady(const QString& result, double kcal, double protein, double lipid,
+                     double carbohydrate);
     void errorOccurred(const QString& message);
 
 private:

@@ -46,7 +46,7 @@ Dialog {
     background: Rectangle {
         color: "#ffffff"
         radius: 12
-        border.color: "#dce5df"
+        border.color: "#d9e7ef"
     }
 
     header: Label {
@@ -54,23 +54,35 @@ Dialog {
         rightPadding: 20
         topPadding: 18
         text: "Giới thiệu"
-        color: "#183b32"
+        color: "#17384c"
         font.pixelSize: 18
         font.bold: true
     }
 
     contentItem: ColumnLayout {
         width: 380
-        Label {
-            text: "Khẩu phần dinh dưỡng"
-            font.pixelSize: 20
-            font.bold: true
-            color: "#183b32"
+        spacing: 12
+        RowLayout {
+            Layout.fillWidth: true
+            Label {
+                Layout.fillWidth: true
+                text: "Khẩu phần dinh dưỡng"
+                font.pixelSize: 20
+                font.bold: true
+                color: "#17384c"
+            }
+            Image {
+                Layout.preferredWidth: 64
+                Layout.preferredHeight: 64
+                source: "qrc:/qt/qml/NutritionApp/image/icon_about.png"
+                fillMode: Image.PreserveAspectFit
+                asynchronous: true
+            }
         }
         Label {
             Layout.fillWidth: true
             text: "Sản phẩm được phát triển bởi Đỗ Việt Huy bằng C++ và Qt Quick.\n\nSử dụng Boost, physfs, cpptrace, fmt, HiGHS, JSON, magic_enum và Qt.\n\nPhần mềm giúp tìm chi phí thấp nhất mà vẫn đáp ứng nhu cầu dinh dưỡng."
-            color: "#354b43"
+            color: "#354d5d"
             wrapMode: Text.Wrap
         }
     }
@@ -85,7 +97,7 @@ Dialog {
             Layout.rightMargin: 12
             Layout.bottomMargin: 8
             padding: 10
-            background: Rectangle { color: "#24765a"; radius: 8 }
+            background: Rectangle { color: "#3f8fbd"; radius: 8 }
             contentItem: Label {
                 text: aboutCloseButton.text
                 color: "#ffffff"

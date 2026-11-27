@@ -1,4 +1,5 @@
 #include <QGuiApplication>
+#include <QQuickStyle>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include "common/logging.hpp"
@@ -20,6 +21,7 @@ int WinMain(int argc, char** argv) {
         MFCPP::Log::SuccessPrint(fmt::format("Version: {}", PROJECT_VERSION));
         MFCPP::IO::Init();
         MFCPP::Database::Init();
+        QQuickStyle::setStyle(QStringLiteral("Basic"));
         QGuiApplication app(argc, argv);
         app.setQuitOnLastWindowClosed(true);
         NutritionController controller;
