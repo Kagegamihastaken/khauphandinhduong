@@ -8,6 +8,40 @@ Dialog {
     modal: true
     width: 440
     padding: 20
+    enter: Transition {
+        ParallelAnimation {
+            NumberAnimation {
+                property: "opacity"
+                from: 0
+                to: 1
+                duration: 180
+                easing.type: Easing.OutCubic
+            }
+            NumberAnimation {
+                property: "scale"
+                from: 0.94
+                to: 1
+                duration: 180
+                easing.type: Easing.OutCubic
+            }
+        }
+    }
+    exit: Transition {
+        ParallelAnimation {
+            NumberAnimation {
+                property: "opacity"
+                to: 0
+                duration: 130
+                easing.type: Easing.InCubic
+            }
+            NumberAnimation {
+                property: "scale"
+                to: 0.96
+                duration: 130
+                easing.type: Easing.InCubic
+            }
+        }
+    }
 
     background: Rectangle {
         color: "#ffffff"

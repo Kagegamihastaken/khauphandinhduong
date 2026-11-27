@@ -7,9 +7,9 @@ import QtQuick.Layouts
 ApplicationWindow {
     id: window
     width: 1100
-    height: 600
+    height: 740
     minimumWidth: 760
-    minimumHeight: 640
+    minimumHeight: 740
     visible: true
     title: "Khẩu phần dinh dưỡng"
     color: "#f4f7f5"
@@ -40,10 +40,37 @@ ApplicationWindow {
         return false
     }
 
+    function availableFoodOptions() {
+        return window.controller.foodOptions.filter(option => !window.isFoodSelected(option.id))
+    }
+
     function showMessage(title, message) {
         messageDialog.title = title
         messageDialog.message = message
         messageDialog.open()
+    }
+
+    component GreenButton: Button {
+        id: greenButton
+        background: Rectangle {
+            implicitWidth: 100
+            implicitHeight: 40
+            radius: 8
+            color: !greenButton.enabled ? "#a8c9bc"
+                   : greenButton.down ? "#14543f"
+                   : greenButton.hovered ? "#2e8968" : "#24765a"
+            border.color: greenButton.visualFocus ? "#183b32" : "transparent"
+            border.width: greenButton.visualFocus ? 2 : 0
+            Behavior on color { ColorAnimation { duration: 120 } }
+        }
+        contentItem: Label {
+            text: greenButton.text
+            font: greenButton.font
+            color: "#ffffff"
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+        }
     }
 
     header: ToolBar {
@@ -59,7 +86,7 @@ ApplicationWindow {
                 font.bold: true
                 Layout.fillWidth: true
             }
-            Button {
+            GreenButton {
                 text: "Giới thiệu"
                 onClicked: aboutDialog.open()
             }
@@ -100,7 +127,7 @@ ApplicationWindow {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 450
+                    Layout.preferredHeight: 560
                     color: "#ffffff"
                     radius: 16
                     border.color: "#e1e9e4"
@@ -120,6 +147,7 @@ ApplicationWindow {
                                 value: 2000
                                 editable: true
                                 Layout.fillWidth: true
+                                onValueChanged: window.nutritionCalculated = false
                             }
                             Label { text: "kcal"; color: "#65756f" }
                         }
@@ -133,10 +161,11 @@ ApplicationWindow {
                                 value: 2500
                                 editable: true
                                 Layout.fillWidth: true
+                                onValueChanged: window.nutritionCalculated = false
                             }
                             Label { text: "kcal"; color: "#65756f" }
                         }
-                        Button {
+                        GreenButton {
                             text: "Tính nhu cầu dinh dưỡng"
                             Layout.fillWidth: true
                             enabled: !window.nutritionCalculated
@@ -145,7 +174,7 @@ ApplicationWindow {
                                 window.nutritionCalculated = true
                             }
                         }
-                        Button {
+                        GreenButton {
                             text: "Đặt lại calo"
                             Layout.fillWidth: true
                             enabled: window.nutritionCalculated
@@ -186,7 +215,7 @@ ApplicationWindow {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 450
+                    Layout.preferredHeight: 560
                     color: "#ffffff"
                     radius: 16
                     border.color: "#e1e9e4"
@@ -200,23 +229,22 @@ ApplicationWindow {
                             id: foodPicker
                             Layout.fillWidth: true
                             textRole: "name"
-                            model: window.controller.foodOptions
+                            model: window.availableFoodOptions()
                             delegate: ItemDelegate {
                                 id: foodOptionDelegate
                                 required property int index
                                 required property var modelData
                                 width: foodPicker.width
                                 text: foodOptionDelegate.modelData.name
-                                enabled: !window.isFoodSelected(foodOptionDelegate.modelData.id)
                                 highlighted: foodPicker.highlightedIndex === index
                                 contentItem: Label {
                                     text: foodOptionDelegate.modelData.name
-                                    color: foodOptionDelegate.enabled ? "#354b43" : "#899690"
+                                    color: "#354b43"
                                     verticalAlignment: Text.AlignVCenter
                                 }
                             }
                         }
-                        Button {
+                        GreenButton {
                             text: "Thêm món"
                             Layout.fillWidth: true
                             onClicked: {
@@ -224,7 +252,7 @@ ApplicationWindow {
                                     window.showMessage("Chưa chọn món", "Vui lòng chọn món ăn cần thêm.")
                                     return
                                 }
-                                const option = window.controller.foodOptions[foodPicker.currentIndex]
+                                const option = foodPicker.model[foodPicker.currentIndex]
                                 for (let i = 0; i < selectedFoods.count; ++i) {
                                     if (selectedFoods.get(i).foodId === option.id) {
                                         window.showMessage("Món đã có", "Món ăn này đã có trong danh sách.")
@@ -232,6 +260,7 @@ ApplicationWindow {
                                     }
                                 }
                                 selectedFoods.append({ foodId: option.id, name: option.name })
+                                foodPicker.currentIndex = -1
                             }
                         }
                         ListView {
@@ -241,12 +270,42 @@ ApplicationWindow {
                             model: selectedFoods
                             clip: true
                             spacing: 8
+                            add: Transition {
+                                ParallelAnimation {
+                                    NumberAnimation {
+                                        properties: "opacity,scale"
+                                        from: 0
+                                        to: 1
+                                        duration: 180
+                                        easing.type: Easing.OutCubic
+                                    }
+                                }
+                            }
+                            remove: Transition {
+                                ParallelAnimation {
+                                    NumberAnimation {
+                                        properties: "opacity,scale"
+                                        to: 0
+                                        duration: 160
+                                        easing.type: Easing.InCubic
+                                    }
+                                }
+                            }
+                            displaced: Transition {
+                                NumberAnimation {
+                                    properties: "y"
+                                    duration: 180
+                                    easing.type: Easing.OutCubic
+                                }
+                            }
                             delegate: Rectangle {
                                 id: foodDelegate
                                 required property int index
                                 required property string name
                                 width: foodList.width
                                 height: 44
+                                opacity: 1
+                                scale: 1
                                 radius: 8
                                 color: "#f4f7f5"
                                 RowLayout {
@@ -267,12 +326,13 @@ ApplicationWindow {
                                 color: "#899690"
                             }
                         }
+
                     }
                 }
 
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 450
+                    Layout.preferredHeight: 560
                     color: "#ffffff"
                     radius: 16
                     border.color: "#e1e9e4"
@@ -288,7 +348,7 @@ ApplicationWindow {
                             Layout.fillWidth: true
                         }
                         Item { Layout.fillHeight: true }
-                        Button {
+                        GreenButton {
                             text: "Tìm phương án tối ưu"
                             Layout.fillWidth: true
                             Layout.preferredHeight: 54
@@ -311,6 +371,40 @@ ApplicationWindow {
         anchors.centerIn: parent
         width: Math.min(480, window.width - 48)
         padding: 20
+        enter: Transition {
+            ParallelAnimation {
+                NumberAnimation {
+                    property: "opacity"
+                    from: 0
+                    to: 1
+                    duration: 180
+                    easing.type: Easing.OutCubic
+                }
+                NumberAnimation {
+                    property: "scale"
+                    from: 0.94
+                    to: 1
+                    duration: 180
+                    easing.type: Easing.OutCubic
+                }
+            }
+        }
+        exit: Transition {
+            ParallelAnimation {
+                NumberAnimation {
+                    property: "opacity"
+                    to: 0
+                    duration: 130
+                    easing.type: Easing.InCubic
+                }
+                NumberAnimation {
+                    property: "scale"
+                    to: 0.96
+                    duration: 130
+                    easing.type: Easing.InCubic
+                }
+            }
+        }
         background: Rectangle {
             color: "#ffffff"
             radius: 12
@@ -332,7 +426,7 @@ ApplicationWindow {
             width: Math.min(420, window.width - 88)
         }
         footer: RowLayout {
-            Button {
+            GreenButton {
                 id: messageCloseButton
                 text: "Đóng"
                 Layout.alignment: Qt.AlignRight
@@ -340,14 +434,6 @@ ApplicationWindow {
                 Layout.preferredHeight: 38
                 Layout.rightMargin: 12
                 Layout.bottomMargin: 8
-                padding: 10
-                background: Rectangle { color: "#24765a"; radius: 8 }
-                contentItem: Label {
-                    text: messageCloseButton.text
-                    color: "#ffffff"
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
                 onClicked: messageDialog.close()
             }
         }
@@ -361,10 +447,14 @@ ApplicationWindow {
     Connections {
         target: window.controller
         function onResultReady(result) {
-            window.showMessage("Thực đơn tối ưu", result)
+            Qt.callLater(function() {
+                window.showMessage("Thực đơn tối ưu", result)
+            })
         }
         function onErrorOccurred(message) {
-            window.showMessage("Không tìm được thực đơn", message)
+            Qt.callLater(function() {
+                window.showMessage("Không tìm được thực đơn", message)
+            })
         }
     }
 }

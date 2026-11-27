@@ -2,6 +2,8 @@
 
 #include <Highs.h>
 
+#include <cmath>
+
 #include "common/database.hpp"
 #include "common/food_enum.hpp"
 #include "common/logging.hpp"
@@ -37,7 +39,7 @@ bool MFCPP::Solver::Solve(std::vector<int64_t>&vec, HighsModel &model) {
             Log::SuccessPrint("Solver: Success Find Optimal Solution");
             const HighsSolution& solution = highs.getSolution();
             for (size_t i = 0; i < solution.col_value.size(); ++i)
-                vec.push_back(solution.col_value[i]);
+                vec.push_back(static_cast<int64_t>(std::llround(solution.col_value[i])));
             return_value = true;
             break;
         }
@@ -75,64 +77,69 @@ void MFCPP::Solver::Generate(HighsModel &model, const Boundary& data) {
     // Min        f  = a_0*x_0 + a_1*x_1 + ...           where a_i is price of food, x_i is amount of food
     // s.t.   k_min <= k_0*x_0 + k_1*x_1 + ... <= k_max  where k_i is amount calories of food
     //        p_min <= p_0*x_0 + p_1*x_1 + ... <= p_max  where p_i is amount protein of food
-    //        l_min <= l_0*x_0 + l_1*x_1 + ... <= l_min  where l_i is amount lipid of food
+    //        l_min <= l_0*x_0 + l_1*x_1 + ... <= l_max  where l_i is amount lipid of food
     //        c_min <= c_0*x_0 + c_1*x_1 + ... <= c_max  where c_i is amount carbonhydrate of food
-    // 0 <= x_i <= 2        I will use maximum of 2 food for now, in the future I will change depend on user want
+    // 0 <= x_i <= 3        I will use maximum of 3 food for now, in the future I will change depend on user want
 
     // the amount of food can be change depend on whether user want this food or not
     // if not select, immediately multiply with 0, else multiply with 1
     constexpr auto food_entries = magic_enum::enum_entries<FoodID>();
     Log::InfoPrint(fmt::format("Solver: Generating model with {} food entries", food_entries.size() - 1));
-    model.lp_.num_col_ = food_entries.size() - 1;
+    int32_t num_valid = 0;
+    for (int i = 0; i < food_entries.size(); ++i) {
+        if (food_entries[i].first == FoodID::FOOD_NULL) continue;
+        if (Database::getFoodSelected(food_entries[i].first) == 0) continue;
+        ++num_valid;
+    }
+    model.lp_.integrality_.resize(num_valid, HighsVarType::kInteger);
+
+    model.lp_.num_col_ = num_valid;
     model.lp_.num_row_ = 4;
     model.lp_.sense_ = ObjSense::kMinimize;
     model.lp_.offset_ = 0;
 
-    //Force to only find integer solution
-    model.lp_.integrality_.resize(model.lp_.num_col_);
-    for (int col = 0; col < model.lp_.num_col_; ++col)
-        model.lp_.integrality_[col] = HighsVarType::kInteger;
-
     for (int i = 0; i < food_entries.size(); ++i) {
         if (food_entries[i].first == FoodID::FOOD_NULL) continue;
+        if (Database::getFoodSelected(food_entries[i].first) == 0) continue;
         model.lp_.col_cost_.push_back(Database::getFood(food_entries[i].first).price);
     }
-    //model.lp_.col_cost_ = {1.0, 1.0};
+    // model.lp_.col_cost_ = {30.0};
     for (int i = 0; i < food_entries.size(); ++i) {
         if (food_entries[i].first == FoodID::FOOD_NULL) continue;
+        if (Database::getFoodSelected(food_entries[i].first) == 0) continue;
         model.lp_.col_lower_.push_back(0.0);
     }
-    //model.lp_.col_lower_ = {0.0, 1.0};
+    //model.lp_.col_lower_ = {0.0};
     for (int i = 0; i < food_entries.size(); ++i) {
         if (food_entries[i].first == FoodID::FOOD_NULL) continue;
-        model.lp_.col_upper_.push_back(2.0 * Database::getFoodSelected(food_entries[i].first));
+        if (Database::getFoodSelected(food_entries[i].first) == 0) continue;
+        model.lp_.col_upper_.push_back(3.0);
     }
-    //model.lp_.col_upper_ = {4.0, kHighsInf};
-
+    //model.lp_.col_upper_ = {10.0};
+    //
     model.lp_.row_lower_ = {data.k_min, data.p_min, data.l_min, data.c_min};
-    //model.lp_.row_lower_ = {-kHighsInf, 5.0, 6.0};
+    // //model.lp_.row_lower_ = {-kHighsInf, 5.0, 6.0};
     model.lp_.row_upper_ = {data.k_max, data.p_max, data.l_max, data.c_max};
-    //model.lp_.row_upper_ = {7.0, 15.0, kHighsInf};
-
+    // //model.lp_.row_upper_ = {7.0, 15.0, kHighsInf};
+    //
     model.lp_.a_matrix_.format_ = MatrixFormat::kColwise;
 
-    model.lp_.a_matrix_.start_.push_back(0);
-    for (int i = 1; i <= model.lp_.num_col_; ++i) {
-        model.lp_.a_matrix_.start_.push_back(i*model.lp_.num_row_);
-    }
-    //model.lp_.a_matrix_.start_ = {0, 3, 6};
-    for (int i = 0; i < model.lp_.num_col_; ++i) {
+    int32_t cnt = 1;
+    for (int i = 0; i < food_entries.size(); ++i) {
+        if (food_entries[i].first == FoodID::FOOD_NULL) continue;
+        if (Database::getFoodSelected(food_entries[i].first) == 0) continue;
+        model.lp_.a_matrix_.start_.push_back(cnt*model.lp_.num_row_);
+        ++cnt;
         for (int j = 0; j < model.lp_.num_row_; ++j) {
             model.lp_.a_matrix_.index_.push_back(j);
         }
-    }
-    //model.lp_.a_matrix_.index_ = {0, 1, 2, 0, 1, 2};
-    for (int i = 0; i < food_entries.size(); ++i) {
-        if (food_entries[i].first == FoodID::FOOD_NULL) continue;
+
         model.lp_.a_matrix_.value_.push_back(Database::getFood(food_entries[i].first).kcal);
         model.lp_.a_matrix_.value_.push_back(Database::getFood(food_entries[i].first).protein);
         model.lp_.a_matrix_.value_.push_back(Database::getFood(food_entries[i].first).lipid);
         model.lp_.a_matrix_.value_.push_back(Database::getFood(food_entries[i].first).carbohydrate);
     }
-    //model.lp_.a_matrix_.value_ = {0.0, 1.0, 3.0, 1.0, 2.0, 2.0};
+    // model.lp_.a_matrix_.start_ = {0, 4};
+    // model.lp_.a_matrix_.index_ = {0, 1, 2, 3};
+    // model.lp_.a_matrix_.value_ = {550.0, 30.0, 12.0, 70.0};
 }

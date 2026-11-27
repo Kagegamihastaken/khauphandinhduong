@@ -45,6 +45,17 @@ void NutritionController::calculateNutrition(const double minimumCalories, const
 
 void NutritionController::findOptimalPlan(const double minimumCalories, const double maximumCalories,
                                            const QVariantList& selectedFoodIds) {
+    if (selectedFoodIds.isEmpty()) {
+        emit errorOccurred(QStringLiteral("Vui lòng chọn ít nhất một món ăn trước khi tìm thực đơn."));
+        return;
+    }
+    if (minimumCalories > maximumCalories) {
+        emit errorOccurred(QStringLiteral("Mức calo tối thiểu không được lớn hơn mức tối đa."));
+        return;
+    }
+
+    calculateNutrition(minimumCalories, maximumCalories);
+
     MFCPP::Log::InfoPrint("Selected Food:");
     MFCPP::Database::setAllFoodSelected(false);
     for (const QVariant& value : selectedFoodIds) {
@@ -75,7 +86,13 @@ void NutritionController::findOptimalPlan(const double minimumCalories, const do
     for (const auto& [id, name] : entries) {
         Q_UNUSED(name);
         if (id == FoodID::FOOD_NULL) continue;
-        const int64_t quantity = solution.at(solutionIndex++);
+        if (MFCPP::Database::getFoodSelected(id) == 0) continue;
+        if (solutionIndex >= solution.size()) {
+            MFCPP::Log::ErrorPrint("Solver returned fewer portions than selected foods");
+            emit errorOccurred(QStringLiteral("Không thể đọc đầy đủ kết quả thực đơn. Vui lòng thử lại."));
+            return;
+        }
+        const int64_t quantity = solution[solutionIndex++];
         if (quantity == 0) continue;
 
         const Food& food = MFCPP::Database::getFood(id);
