@@ -35,13 +35,43 @@ double NutritionController::carbohydrateMinimum() const { return m_carbohydrateM
 double NutritionController::carbohydrateMaximum() const { return m_carbohydrateMaximum; }
 
 void NutritionController::calculateNutrition(const double minimumCalories, const double maximumCalories) {
-    MFCPP::Log::InfoPrint("Calculating dinh duong...");
+    MFCPP::Log::InfoPrint("Resetting dinh duong...");
     m_proteinMinimum = minimumCalories * 0.1 / 4.0;
     m_proteinMaximum = maximumCalories * 0.35 / 4.0;
     m_lipidMinimum = minimumCalories * 0.2 / 9.0;
     m_lipidMaximum = maximumCalories * 0.3 / 9.0;
     m_carbohydrateMinimum = minimumCalories * 0.45 / 4.0;
     m_carbohydrateMaximum = maximumCalories * 0.65 / 4.0;
+    emit nutritionChanged();
+}
+
+void NutritionController::setProteinMinimum(const double value) {
+    m_proteinMinimum = std::clamp(value, 0.0, m_proteinMaximum);
+    emit nutritionChanged();
+}
+
+void NutritionController::setProteinMaximum(const double value) {
+    m_proteinMaximum = std::max(value, m_proteinMinimum);
+    emit nutritionChanged();
+}
+
+void NutritionController::setLipidMinimum(const double value) {
+    m_lipidMinimum = std::clamp(value, 0.0, m_lipidMaximum);
+    emit nutritionChanged();
+}
+
+void NutritionController::setLipidMaximum(const double value) {
+    m_lipidMaximum = std::max(value, m_lipidMinimum);
+    emit nutritionChanged();
+}
+
+void NutritionController::setCarbohydrateMinimum(const double value) {
+    m_carbohydrateMinimum = std::clamp(value, 0.0, m_carbohydrateMaximum);
+    emit nutritionChanged();
+}
+
+void NutritionController::setCarbohydrateMaximum(const double value) {
+    m_carbohydrateMaximum = std::max(value, m_carbohydrateMinimum);
     emit nutritionChanged();
 }
 
@@ -55,8 +85,6 @@ void NutritionController::findOptimalPlan(const double minimumCalories, const do
         emit errorOccurred(QStringLiteral("Mức calo tối thiểu không được lớn hơn mức tối đa."));
         return;
     }
-
-    calculateNutrition(minimumCalories, maximumCalories);
 
     std::vector<MFCPP::Solver::QuantityBounds> quantityBounds;
     quantityBounds.reserve(static_cast<size_t>(selectedFoods.size()));
@@ -123,10 +151,10 @@ void NutritionController::findOptimalPlan(const double minimumCalories, const do
 
         const Food& food = MFCPP::Database::getFood(quantityBounds[i].foodId);
         if (quantity == 1) {
-            result += QString::fromStdString(fmt::format("{}x {} ({}k)\n", quantity, food.name, food.price));
+            result += QString::fromStdString(fmt::format("{}x {} ({}k VND)\n", quantity, food.name, food.price));
             MFCPP::Log::InfoPrint(fmt::format("{}x {} ({}k)", quantity, food.name, food.price));
         } else {
-            result += QString::fromStdString(fmt::format("{}x {} ({}*{}k)\n", quantity, food.name, quantity, food.price));
+            result += QString::fromStdString(fmt::format("{}x {} ({}*{}k VND)\n", quantity, food.name, quantity, food.price));
             MFCPP::Log::InfoPrint(fmt::format("{}x {} ({}*{}k)", quantity, food.name, quantity, food.price));
         }
         totalCost += quantity * food.price;

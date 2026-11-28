@@ -27,6 +27,12 @@ public:
     [[nodiscard]] double carbohydrateMaximum() const;
 
     Q_INVOKABLE void calculateNutrition(double minimumCalories, double maximumCalories);
+    Q_INVOKABLE void setProteinMinimum(double value);
+    Q_INVOKABLE void setProteinMaximum(double value);
+    Q_INVOKABLE void setLipidMinimum(double value);
+    Q_INVOKABLE void setLipidMaximum(double value);
+    Q_INVOKABLE void setCarbohydrateMinimum(double value);
+    Q_INVOKABLE void setCarbohydrateMaximum(double value);
     Q_INVOKABLE void findOptimalPlan(double minimumCalories, double maximumCalories,
                                      const QVariantList& selectedFoodIds);
 

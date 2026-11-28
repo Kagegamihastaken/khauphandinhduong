@@ -6,13 +6,13 @@ import QtQuick.Layouts
 
 ApplicationWindow {
     id: window
-    width: 1100
-    height: 740
+    width: 1200
+    height: 700
     minimumWidth: 760
     minimumHeight: 200
     visible: true
     title: "Khẩu phần dinh dưỡng"
-    color: "#f2f8fc"
+    color: "#fbf8f2"
 
     // Supplied by QQmlApplicationEngine's root context, which qmllint cannot inspect.
     // qmllint disable unqualified
@@ -22,6 +22,11 @@ ApplicationWindow {
     property string dialogMessage: ""
     property string foodSearchText: ""
     property var planTotals: null
+
+    Component.onCompleted: {
+        window.controller.calculateNutrition(minimumCalories.value, maximumCalories.value)
+        window.nutritionCalculated = true
+    }
 
     ListModel {
         id: selectedFoods
@@ -46,6 +51,21 @@ ApplicationWindow {
                 return true
         }
         return false
+    }
+
+    function removeSelectedFood(index) {
+        const removedFoodId = selectedFoods.get(index).foodId
+        selectedFoods.remove(index)
+        foodSearchText = ""
+        foodSearchField.text = ""
+        Qt.callLater(function() {
+            for (let i = 0; i < foodPicker.model.length; ++i) {
+                if (foodPicker.model[i].id === removedFoodId) {
+                    foodPicker.currentIndex = i
+                    return
+                }
+            }
+        })
     }
 
     function availableFoodOptions() {
@@ -88,12 +108,30 @@ ApplicationWindow {
     component QuantitySpinBox: SpinBox {
         id: quantitySpinBox
         property int controlWidth: 132
+        property int decimalPlaces: 0
+        property bool useGrouping: false
         Layout.preferredWidth: controlWidth
         Layout.minimumWidth: controlWidth
         Layout.maximumWidth: controlWidth
         Layout.preferredHeight: 40
         padding: 4
         rightPadding: 28
+        textFromValue: function(value, locale) {
+            if (quantitySpinBox.decimalPlaces === 0)
+                return quantitySpinBox.useGrouping
+                        ? Number(value).toLocaleString(Qt.locale("en_US"), 'f', 0)
+                        : String(value)
+            const divisor = Math.pow(10, quantitySpinBox.decimalPlaces)
+            return (value / divisor).toFixed(quantitySpinBox.decimalPlaces)
+        }
+        valueFromText: function(text, locale) {
+            if (quantitySpinBox.useGrouping)
+                text = text.replace(/,/g, "")
+            if (quantitySpinBox.decimalPlaces === 0)
+                return Number(text)
+            const divisor = Math.pow(10, quantitySpinBox.decimalPlaces)
+            return Math.round(Number(text) * divisor)
+        }
         background: Rectangle {
             radius: 6
             color: quantitySpinBox.activeFocus ? "#f3faff" : "#edf6fb"
@@ -187,26 +225,6 @@ ApplicationWindow {
         }
     }
 
-    header: ToolBar {
-        background: Rectangle { color: "#ffffff" }
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: 28
-            anchors.rightMargin: 28
-            Label {
-                text: "Khauphandinhduong"
-                color: "#17384c"
-                font.pixelSize: 21
-                font.bold: true
-                Layout.fillWidth: true
-            }
-            GreenButton {
-                text: "Giới thiệu"
-                onClicked: aboutDialog.open()
-            }
-        }
-    }
-
     ScrollView {
         anchors.fill: parent
         anchors.margins: 24
@@ -219,13 +237,25 @@ ApplicationWindow {
 
             ColumnLayout {
                 spacing: 5
-                Label {
-                    text: "Khẩu phần tối ưu"
+                Item {
                     Layout.fillWidth: true
-                    font.pixelSize: 30
-                    font.bold: true
-                    color: "#17384c"
-                    horizontalAlignment: Text.AlignHCenter
+                    implicitHeight: Math.max(titleLabel.implicitHeight, aboutButton.implicitHeight)
+                    Label {
+                        id: titleLabel
+                        text: "Khẩu phần tối ưu"
+                        anchors.centerIn: parent
+                        font.pixelSize: 30
+                        font.bold: true
+                        color: "#17384c"
+                        horizontalAlignment: Text.AlignHCenter
+                    }
+                    GreenButton {
+                        id: aboutButton
+                        text: "Giới thiệu"
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        onClicked: aboutDialog.open()
+                    }
                 }
                 Label {
                     text: "Chọn món ăn và mục tiêu calo để xây dựng thực đơn phù hợp."
@@ -262,11 +292,16 @@ ApplicationWindow {
                             QuantitySpinBox {
                                 id: minimumCalories
                                 from: 0
-                                to: 999999
+                                to: maximumCalories.value
                                 value: 2000
                                 editable: true
                                 controlWidth: 150
-                                onValueChanged: window.nutritionCalculated = false
+                                useGrouping: true
+                                onValueChanged: {
+                                    window.nutritionCalculated = false
+                                    if (maximumCalories.value < value)
+                                        maximumCalories.value = value
+                                }
                             }
                             Label { text: "kcal"; color: "#657985" }
                         }
@@ -276,32 +311,26 @@ ApplicationWindow {
                             Item { Layout.fillWidth: true }
                             QuantitySpinBox {
                                 id: maximumCalories
-                                from: 0
+                                from: minimumCalories.value
                                 to: 999999
                                 value: 2500
                                 editable: true
                                 controlWidth: 150
-                                onValueChanged: window.nutritionCalculated = false
+                                useGrouping: true
+                                onValueChanged: {
+                                    window.nutritionCalculated = false
+                                    if (minimumCalories.value > value)
+                                        minimumCalories.value = value
+                                }
                             }
                             Label { text: "kcal"; color: "#657985" }
                         }
                         GreenButton {
-                            text: "Tính nhu cầu dinh dưỡng"
+                            text: "Đặt lại khẩu phần"
                             Layout.fillWidth: true
-                            enabled: !window.nutritionCalculated
                             onClicked: {
                                 window.controller.calculateNutrition(minimumCalories.value, maximumCalories.value)
                                 window.nutritionCalculated = true
-                            }
-                        }
-                        GreenButton {
-                            text: "Đặt lại calo"
-                            Layout.fillWidth: true
-                            enabled: window.nutritionCalculated
-                            onClicked: {
-                                minimumCalories.value = 2000
-                                maximumCalories.value = 2500
-                                window.nutritionCalculated = false
                             }
                         }
                         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: "#e5eef4" }
@@ -309,25 +338,133 @@ ApplicationWindow {
                         RowLayout {
                             Layout.fillWidth: true
                             Label { text: "Tối thiểu"; color: "#657985"; Layout.fillWidth: true }
-                            Label { text: window.nutritionCalculated ? window.controller.proteinMinimum.toFixed(2) + " g" : "—"; color: "#17384c" }
+                            QuantitySpinBox {
+                                id: proteinMinimum
+                                decimalPlaces: 2
+                                from: 0
+                                to: 999999
+                                value: Math.round(window.controller.proteinMinimum * 100)
+                                editable: window.nutritionCalculated
+                                controlWidth: 102
+                                font.pixelSize: 12
+                                validator: DoubleValidator {
+                                    bottom: 0
+                                    top: 9999.99
+                                    decimals: 2
+                                    notation: DoubleValidator.StandardNotation
+                                    locale: "C"
+                                }
+                                onValueModified: window.controller.setProteinMinimum(proteinMinimum.value / 100)
+                            }
+                            Label { text: "g"; color: "#657985" }
                             Label { text: "Tối đa"; color: "#657985" }
-                            Label { text: window.nutritionCalculated ? window.controller.proteinMaximum.toFixed(2) + " g" : "—"; color: "#17384c" }
+                            QuantitySpinBox {
+                                id: proteinMaximum
+                                decimalPlaces: 2
+                                from: 0
+                                to: 999999
+                                value: Math.round(window.controller.proteinMaximum * 100)
+                                editable: window.nutritionCalculated
+                                controlWidth: 102
+                                font.pixelSize: 12
+                                validator: DoubleValidator {
+                                    bottom: 0
+                                    top: 9999.99
+                                    decimals: 2
+                                    notation: DoubleValidator.StandardNotation
+                                    locale: "C"
+                                }
+                                onValueModified: window.controller.setProteinMaximum(proteinMaximum.value / 100)
+                            }
+                            Label { text: "g"; color: "#657985" }
                         }
                         Label { text: "Chất béo"; font.bold: true; color: "#354d5d" }
                         RowLayout {
                             Layout.fillWidth: true
                             Label { text: "Tối thiểu"; color: "#657985"; Layout.fillWidth: true }
-                            Label { text: window.nutritionCalculated ? window.controller.lipidMinimum.toFixed(2) + " g" : "—"; color: "#17384c" }
+                            QuantitySpinBox {
+                                id: lipidMinimum
+                                decimalPlaces: 2
+                                from: 0
+                                to: 999999
+                                value: Math.round(window.controller.lipidMinimum * 100)
+                                editable: window.nutritionCalculated
+                                controlWidth: 102
+                                font.pixelSize: 12
+                                validator: DoubleValidator {
+                                    bottom: 0
+                                    top: 9999.99
+                                    decimals: 2
+                                    notation: DoubleValidator.StandardNotation
+                                    locale: "C"
+                                }
+                                onValueModified: window.controller.setLipidMinimum(lipidMinimum.value / 100)
+                            }
+                            Label { text: "g"; color: "#657985" }
                             Label { text: "Tối đa"; color: "#657985" }
-                            Label { text: window.nutritionCalculated ? window.controller.lipidMaximum.toFixed(2) + " g" : "—"; color: "#17384c" }
+                            QuantitySpinBox {
+                                id: lipidMaximum
+                                decimalPlaces: 2
+                                from: 0
+                                to: 999999
+                                value: Math.round(window.controller.lipidMaximum * 100)
+                                editable: window.nutritionCalculated
+                                controlWidth: 102
+                                font.pixelSize: 12
+                                validator: DoubleValidator {
+                                    bottom: 0
+                                    top: 9999.99
+                                    decimals: 2
+                                    notation: DoubleValidator.StandardNotation
+                                    locale: "C"
+                                }
+                                onValueModified: window.controller.setLipidMaximum(lipidMaximum.value / 100)
+                            }
+                            Label { text: "g"; color: "#657985" }
                         }
                         Label { text: "Tinh bột"; font.bold: true; color: "#354d5d" }
                         RowLayout {
                             Layout.fillWidth: true
                             Label { text: "Tối thiểu"; color: "#657985"; Layout.fillWidth: true }
-                            Label { text: window.nutritionCalculated ? window.controller.carbohydrateMinimum.toFixed(2) + " g" : "—"; color: "#17384c" }
+                            QuantitySpinBox {
+                                id: carbohydrateMinimum
+                                decimalPlaces: 2
+                                from: 0
+                                to: 999999
+                                value: Math.round(window.controller.carbohydrateMinimum * 100)
+                                editable: window.nutritionCalculated
+                                controlWidth: 102
+                                font.pixelSize: 12
+                                validator: DoubleValidator {
+                                    bottom: 0
+                                    top: 9999.99
+                                    decimals: 2
+                                    notation: DoubleValidator.StandardNotation
+                                    locale: "C"
+                                }
+                                onValueModified: window.controller.setCarbohydrateMinimum(carbohydrateMinimum.value / 100)
+                            }
+                            Label { text: "g"; color: "#657985" }
                             Label { text: "Tối đa"; color: "#657985" }
-                            Label { text: window.nutritionCalculated ? window.controller.carbohydrateMaximum.toFixed(2) + " g" : "—"; color: "#17384c" }
+                            QuantitySpinBox {
+                                id: carbohydrateMaximum
+                                decimalPlaces: 2
+                                from: 0
+                                to: 999999
+                                value: Math.round(window.controller.carbohydrateMaximum * 100)
+                                editable: window.nutritionCalculated
+                                controlWidth: 102
+                                font.pixelSize: 12
+                                validator: DoubleValidator {
+                                    bottom: 0
+                                    top: 9999.99
+                                    decimals: 2
+                                    notation: DoubleValidator.StandardNotation
+                                    locale: "C"
+                                }
+                                onValueModified: window.controller.setCarbohydrateMaximum(carbohydrateMaximum.value / 100)
+                            }
+                            Label { text: "g"; color: "#657985" }
                         }
                         Item { Layout.fillHeight: true }
                     }
@@ -390,13 +527,14 @@ ApplicationWindow {
                                 radius: 8
                                 border.color: "#b7d5e7"
                             }
-                            popup.height: 300
+                            popup.height: Math.max(112, Math.min(300, 64 + foodPicker.count * 40))
                             popup.onOpened: window.foodSearchText = ""
                             popup.contentItem: ColumnLayout {
                                 spacing: 8
                                 TextField {
                                     Layout.fillWidth: true
                                     Layout.margins: 8
+                                    id: foodSearchField
                                     placeholderText: "Tìm món ăn..."
                                     color: "#17384c"
                                     selectionColor: "#3f8fbd"
@@ -484,6 +622,9 @@ ApplicationWindow {
                             model: selectedFoods
                             clip: true
                             spacing: 8
+                            ScrollBar.vertical: ScrollBar {
+                                policy: ScrollBar.AsNeeded
+                            }
                             property bool scrollToEndAfterAppend: false
                             NumberAnimation {
                                 id: scrollToNewest
@@ -544,13 +685,15 @@ ApplicationWindow {
                                 ColumnLayout {
                                     anchors.fill: parent
                                     anchors.margins: 6
-                                    spacing: 6
+                                    spacing: 2
                                     RowLayout {
                                         Layout.fillWidth: true
                                         spacing: 8
                                         Label {
                                             text: foodDelegate.name
                                             color: "#354d5d"
+                                            font.pixelSize: 16
+                                            leftPadding: 4
                                             Layout.fillWidth: true
                                             elide: Text.ElideRight
                                         }
@@ -575,7 +718,7 @@ ApplicationWindow {
                                                        : removeFoodButton.hovered ? "#e5f3fa" : "transparent"
                                                 Behavior on color { ColorAnimation { duration: 120 } }
                                             }
-                                            onClicked: selectedFoods.remove(foodDelegate.index)
+                                            onClicked: window.removeSelectedFood(foodDelegate.index)
                                         }
                                     }
                                     RowLayout {
@@ -591,7 +734,9 @@ ApplicationWindow {
                                             to: 99
                                             value: foodDelegate.minimumQuantity
                                             editable: true
-                                            controlWidth: 88
+                                            controlWidth: 78
+                                            Layout.preferredHeight: 34
+                                            font.pixelSize: 12
                                             onValueModified: {
                                                 selectedFoods.setProperty(foodDelegate.index, "minimumQuantity", value)
                                                 if (value > foodDelegate.maximumQuantity)
@@ -608,7 +753,9 @@ ApplicationWindow {
                                             to: 99
                                             value: foodDelegate.maximumQuantity
                                             editable: true
-                                            controlWidth: 88
+                                            controlWidth: 78
+                                            Layout.preferredHeight: 34
+                                            font.pixelSize: 12
                                             onValueModified: selectedFoods.setProperty(
                                                                  foodDelegate.index, "maximumQuantity", value)
                                         }
@@ -620,6 +767,7 @@ ApplicationWindow {
                                 visible: selectedFoods.count === 0
                                 text: "Chưa có món ăn nào được chọn"
                                 color: "#8999a3"
+                                font.pixelSize: 16
                             }
                         }
 
@@ -648,7 +796,6 @@ ApplicationWindow {
                             text: "Tìm phương án tối ưu"
                             Layout.fillWidth: true
                             Layout.preferredHeight: 54
-                            enabled: window.nutritionCalculated
                             onClicked: window.controller.findOptimalPlan(
                                            minimumCalories.value,
                                            maximumCalories.value,
@@ -665,10 +812,25 @@ ApplicationWindow {
         property string message: ""
         property double targetKcalMaximum: 0
         property bool showNutritionChart: false
+        property string costMarker: "\n\nChi phí: "
+        property int costMarkerIndex: message.indexOf(costMarker)
+        property string costText: costMarkerIndex >= 0
+                                  ? message.substring(costMarkerIndex + costMarker.length).trim()
+                                  : ""
         modal: true
+        Overlay.modal: Rectangle {
+            color: "#80000000"
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: 220
+                    easing.type: Easing.InOutQuad
+                }
+            }
+        }
         anchors.centerIn: parent
         width: Math.min(560, window.width - 48)
-        height: Math.min(messageDialog.showNutritionChart ? 450 : 150, window.height - 48)
+        height: Math.min(Math.max(messageDialog.showNutritionChart ? 450 : 150,
+                                  messageDialog.implicitHeight), window.height - 48)
         padding: 20
         spacing: 2
         enter: Transition {
@@ -720,66 +882,99 @@ ApplicationWindow {
             font.pixelSize: 18
             font.bold: true
         }
-        contentItem: ColumnLayout {
-            spacing: 8
-            Label {
-                Layout.fillWidth: true
-                text: messageDialog.message
-                color: "#354d5d"
-                wrapMode: Text.Wrap
-            }
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 1
-                visible: messageDialog.showNutritionChart && window.planTotals !== null
-                color: "#dceaf2"
-            }
+        contentItem: ScrollView {
+            clip: true
+            contentWidth: availableWidth
             ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 6
-                visible: messageDialog.showNutritionChart && window.planTotals !== null
+                width: parent.width
+                spacing: 8
                 Label {
-                    text: "Biểu đồ dinh dưỡng"
-                    font.pixelSize: 16
-                    font.bold: true
-                    color: "#17384c"
-                }
-                Label {
-                    text: "Thanh biểu thị tỷ lệ so với ngưỡng tối đa."
-                    color: "#657985"
-                    font.pixelSize: 12
-                }
-                NutritionBar {
                     Layout.fillWidth: true
-                    label: "Năng lượng"
-                    value: window.planTotals ? window.planTotals.kcal : 0
-                    targetMaximum: messageDialog.targetKcalMaximum
-                    unit: "kcal"
-                    barColor: "#3b82f6"
+                    text: messageDialog.costText !== ""
+                          ? messageDialog.message.substring(0, messageDialog.costMarkerIndex)
+                          : messageDialog.message
+                    color: "#354d5d"
+                    wrapMode: Text.Wrap
                 }
-                NutritionBar {
+                Rectangle {
                     Layout.fillWidth: true
-                    label: "Đạm"
-                    value: window.planTotals ? window.planTotals.protein : 0
-                    targetMaximum: window.controller.proteinMaximum
-                    unit: "g"
-                    barColor: "#8b5cf6"
+                    Layout.preferredHeight: 48
+                    visible: messageDialog.showNutritionChart && messageDialog.costText !== ""
+                    radius: 8
+                    color: "#eaf7ed"
+                    border.color: "#9bcfa5"
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 14
+                        anchors.rightMargin: 14
+                        Label {
+                            text: "Chi phí"
+                            color: "#276738"
+                            font.pixelSize: 16
+                            font.bold: true
+                            Layout.fillWidth: true
+                        }
+                        Label {
+                            text: messageDialog.costText
+                            color: "#1f6b35"
+                            font.pixelSize: 17
+                            font.bold: true
+                        }
+                    }
                 }
-                NutritionBar {
+                Rectangle {
                     Layout.fillWidth: true
-                    label: "Chất béo"
-                    value: window.planTotals ? window.planTotals.lipid : 0
-                    targetMaximum: window.controller.lipidMaximum
-                    unit: "g"
-                    barColor: "#f59e0b"
+                    Layout.preferredHeight: 1
+                    visible: messageDialog.showNutritionChart && window.planTotals !== null
+                    color: "#dceaf2"
                 }
-                NutritionBar {
+                ColumnLayout {
                     Layout.fillWidth: true
-                    label: "Tinh bột"
-                    value: window.planTotals ? window.planTotals.carbohydrate : 0
-                    targetMaximum: window.controller.carbohydrateMaximum
-                    unit: "g"
-                    barColor: "#14b8a6"
+                    spacing: 6
+                    visible: messageDialog.showNutritionChart && window.planTotals !== null
+                    Label {
+                        text: "Biểu đồ dinh dưỡng"
+                        font.pixelSize: 16
+                        font.bold: true
+                        color: "#17384c"
+                    }
+                    Label {
+                        text: "Thanh biểu thị tỷ lệ so với ngưỡng tối đa."
+                        color: "#657985"
+                        font.pixelSize: 12
+                    }
+                    NutritionBar {
+                        Layout.fillWidth: true
+                        label: "Năng lượng"
+                        value: window.planTotals ? window.planTotals.kcal : 0
+                        targetMaximum: messageDialog.targetKcalMaximum
+                        unit: "kcal"
+                        barColor: "#3b82f6"
+                    }
+                    NutritionBar {
+                        Layout.fillWidth: true
+                        label: "Đạm"
+                        value: window.planTotals ? window.planTotals.protein : 0
+                        targetMaximum: window.controller.proteinMaximum
+                        unit: "g"
+                        barColor: "#8b5cf6"
+                    }
+                    NutritionBar {
+                        Layout.fillWidth: true
+                        label: "Chất béo"
+                        value: window.planTotals ? window.planTotals.lipid : 0
+                        targetMaximum: window.controller.lipidMaximum
+                        unit: "g"
+                        barColor: "#f59e0b"
+                    }
+                    NutritionBar {
+                        Layout.fillWidth: true
+                        label: "Tinh bột"
+                        value: window.planTotals ? window.planTotals.carbohydrate : 0
+                        targetMaximum: window.controller.carbohydrateMaximum
+                        unit: "g"
+                        barColor: "#14b8a6"
+                    }
                 }
             }
         }

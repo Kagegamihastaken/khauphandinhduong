@@ -6,6 +6,15 @@ Dialog {
     id: aboutDialog
     title: "Giới thiệu"
     modal: true
+    Overlay.modal: Rectangle {
+        color: "#80000000"
+        Behavior on opacity {
+            NumberAnimation {
+                duration: 220
+                easing.type: Easing.InOutQuad
+            }
+        }
+    }
     width: 440
     padding: 20
     enter: Transition {
